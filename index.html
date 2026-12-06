@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Contractions">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Contraction timer with the 5-1-1 hospital rule.">
+  <title>Contraction timer</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #151d2e;
+      --card-border: #2a3550;
+      --text: #f4f6fb;
+      --muted: #c5cddc;
+      --start: #0d8a4c;
+      --start-press: #0a6e3d;
+      --stop: #c1121f;
+      --stop-press: #9b0e18;
+      --alert: #9b0000;
+      --alert-text: #ffffff;
+      --call: #0a5cad;
+      --call-press: #084a8a;
+      --warn: #e8b84a;
+      --danger-btn: #8a1c1c;
+      --radius: 20px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.35;
+      min-height: 100%;
+      min-height: 100dvh;
+      overscroll-behavior: none;
+    }
+
+    body {
+      padding: calc(12px + var(--safe-top)) 14px calc(20px + var(--safe-bottom));
+    }
+
+    .wrap {
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      text-align: center;
+    }
+
+    .alert {
+      display: none;
+      background: var(--alert);
+      color: var(--alert-text);
+      border-radius: var(--radius);
+      padding: 16px 14px 18px;
+      margin-bottom: 14px;
+      text-align: center;
+      box-shadow: 0 0 0 3px #ffd4d4 inset;
+    }
+
+    .alert.show {
+      display: block;
+    }
+
+    .alert h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.55rem, 7vw, 2.05rem);
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .alert .reasons {
+      font-size: 1.12rem;
+      font-weight: 600;
+      margin: 0 0 14px;
+    }
+
+    .alert .reasons p {
+      margin: 0 0 6px;
+    }
+
+    .pool-note {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 12px 0 0;
+      color: #fff8dc;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.15rem;
+      padding: 16px 12px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn-call {
+      background: var(--call);
+      font-size: 1.2rem;
+      padding: 18px 12px;
+      line-height: 1.3;
+    }
+
+    .btn-call:active {
+      background: var(--call-press);
+    }
+
+    .btn-call .phone {
+      display: block;
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+      margin-top: 2px;
+    }
+
+    .btn-call .sub {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 650;
+      opacity: 0.95;
+      margin-top: 2px;
+    }
+
+    .alert .btn-call {
+      font-size: 1.28rem;
+      padding: 20px 12px;
+    }
+
+    .main-btn {
+      width: 100%;
+      min-height: 210px;
+      height: min(38vh, 280px);
+      border: 0;
+      border-radius: 28px;
+      background: var(--start);
+      color: #fff;
+      font-weight: 800;
+      font-size: clamp(1.7rem, 8vw, 2.35rem);
+      line-height: 1.15;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0 0 16px;
+      box-shadow: 0 8px 0 #075c33;
+    }
+
+    .main-btn:active {
+      box-shadow: 0 3px 0 #075c33;
+      transform: translateY(5px);
+    }
+
+    .main-btn.active {
+      background: var(--stop);
+      box-shadow: 0 8px 0 #7a0c14;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    .main-btn.active:active {
+      box-shadow: 0 3px 0 #7a0c14;
+    }
+
+    .main-btn .live {
+      display: block;
+      font-size: clamp(3.1rem, 16vw, 4.6rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      margin-bottom: 6px;
+    }
+
+    .main-btn .hint {
+      display: block;
+      font-size: clamp(1.15rem, 5vw, 1.45rem);
+      font-weight: 750;
+    }
+
+    @keyframes pulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.12); }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px 14px 12px;
+      margin-bottom: 12px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      font-weight: 750;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat .value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat .label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .list li {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr 0.95fr;
+      gap: 6px;
+      padding: 10px 0;
+      border-top: 1px solid var(--card-border);
+      font-size: 1.12rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      align-items: baseline;
+    }
+
+    .list .head, .list li.head {
+      border-top: 0;
+      padding-top: 0;
+      padding-bottom: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .list .now {
+      color: #ffd36a;
+    }
+
+    .list .event-row {
+      grid-template-columns: 1fr;
+      color: #ffd36a;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-weight: 600;
+      padding: 6px 0 2px;
+    }
+
+    .row-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .btn-waters {
+      background: #8a6408;
+    }
+
+    .btn-bleed {
+      background: var(--danger-btn);
+    }
+
+    .btn-undo {
+      background: #2b3a58;
+    }
+
+    .btn-reset {
+      background: #3a2a2a;
+      color: #f0d0d0;
+    }
+
+    .notes {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin: 4px 0 16px;
+    }
+
+    .notes p {
+      margin: 0 0 8px;
+    }
+
+    .call-quiet {
+      margin-top: 4px;
+    }
+
+    .call-quiet .btn-call {
+      background: #16324f;
+      border: 2px solid #3d7ec7;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Contraction timer</h1>
+
+    <div id="alertBox" class="alert" role="alert" aria-live="assertive">
+      <h2>TIME TO GO TO THE HOSPITAL</h2>
+      <div id="alertReasons" class="reasons"></div>
+      <a id="callBtnAlert" class="btn btn-call" href="tel:+61756871420">
+        Call Maternity Assessment
+        <span class="phone">(07) 5687 1420</span>
+        <span class="sub">Gold Coast University Hospital</span>
+      </a>
+      <p class="pool-note">Ask them to fill the birth pool before we arrive.</p>
+    </div>
+
+    <button id="mainBtn" class="main-btn" type="button">
+      <span class="hint">Tap when it starts</span>
+    </button>
+
+    <section class="card" aria-label="Last hour averages">
+      <h2>Last hour</h2>
+      <div class="stats">
+        <div class="stat">
+          <div id="statCount" class="value">0</div>
+          <div class="label">Number</div>
+        </div>
+        <div class="stat">
+          <div id="statDur" class="value">-</div>
+          <div class="label">Avg duration</div>
+        </div>
+        <div class="stat">
+          <div id="statGap" class="value">-</div>
+          <div class="label">Avg gap</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Recent contractions">
+      <h2>Last 10 contractions</h2>
+      <ul id="logList" class="list"></ul>
+    </section>
+
+    <div class="row-btns">
+      <button id="watersBtn" class="btn btn-waters" type="button">Waters broke</button>
+      <button id="bleedBtn" class="btn btn-bleed" type="button">Bleeding</button>
+    </div>
+
+    <div class="row-btns">
+      <button id="undoBtn" class="btn btn-undo" type="button">Undo</button>
+      <button id="resetBtn" class="btn btn-reset" type="button">Reset</button>
+    </div>
+
+    <div class="notes">
+      <p>The 5-1-1 alert uses 45 seconds as the floor for about 1 minute. It shows when contractions have been 5 minutes apart or less, lasted about 1 minute each, and have kept that up for at least 1 hour.</p>
+      <p>If the hospital tells you to come in earlier, go by what they say. This isn't Charleigh's first baby, so labour can move quicker.</p>
+    </div>
+
+    <div id="callQuiet" class="call-quiet">
+      <a class="btn btn-call" href="tel:+61756871420">
+        Call Maternity Assessment
+        <span class="phone">(07) 5687 1420</span>
+        <span class="sub">Gold Coast University Hospital</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+  var ContractionApp = (function () {
+    var STORAGE_KEY = 'contraction-counter-v1';
+    var TZ = 'Australia/Brisbane';
+    var GAP_MAX_MS = 5 * 60 * 1000;
+    var DURATION_MIN_MS = 45 * 1000;
+    var SPAN_MIN_MS = 60 * 60 * 1000;
+    var LATEST_MAX_AGE_MS = 10 * 60 * 1000;
+    var HOUR_MS = 60 * 60 * 1000;
+
+    function defaultState() {
+      return { inProgress: null, items: [] };
+    }
+
+    function formatTime(ts) {
+      var formatted = new Intl.DateTimeFormat('en-AU', {
+        timeZone: TZ,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).format(new Date(ts));
+      return formatted.replace(/\s/g, '').toLowerCase();
+    }
+
+    function formatDuration(ms) {
+      var totalSec = Math.max(0, Math.round(ms / 1000));
+      var m = Math.floor(totalSec / 60);
+      var s = totalSec % 60;
+      return m + ':' + String(s).padStart(2, '0');
+    }
+
+    function load(storage) {
+      try {
+        var raw = storage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return defaultState();
+        var inProgress = null;
+        if (parsed.inProgress && typeof parsed.inProgress.start === 'number') {
+          inProgress = { start: parsed.inProgress.start };
+        }
+        var items = [];
+        if (Array.isArray(parsed.items)) {
+          for (var i = 0; i < parsed.items.length; i++) {
+            var it = parsed.items[i];
+            if (!it || typeof it !== 'object') continue;
+            if (it.type === 'contraction' && typeof it.start === 'number' && typeof it.end === 'number') {
+              items.push({ type: 'contraction', start: it.start, end: it.end });
+            } else if ((it.type === 'waters' || it.type === 'bleeding') && typeof it.time === 'number') {
+              items.push({ type: it.type, time: it.time });
+            }
+          }
+        }
+        return { inProgress: inProgress, items: items };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function save(storage, state) {
+      storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function cloneState(state) {
+      return JSON.parse(JSON.stringify(state));
+    }
+
+    function startContraction(state, now) {
+      if (state.inProgress) return state;
+      var next = cloneState(state);
+      next.inProgress = { start: now };
+      return next;
+    }
+
+    function stopContraction(state, now) {
+      if (!state.inProgress) return state;
+      var start = state.inProgress.start;
+      var end = now < start ? start : now;
+      var next = cloneState(state);
+      next.inProgress = null;
+      next.items.push({ type: 'contraction', start: start, end: end });
+      return next;
+    }
+
+    function addEvent(state, type, now) {
+      var next = cloneState(state);
+      next.items.push({ type: type, time: now });
+      return next;
+    }
+
+    function undo(state) {
+      var next = cloneState(state);
+      if (next.inProgress) {
+        next.inProgress = null;
+        return next;
+      }
+      if (next.items.length) next.items.pop();
+      return next;
+    }
+
+    function finishedContractions(state) {
+      var list = [];
+      for (var i = 0; i < state.items.length; i++) {
+        var it = state.items[i];
+        if (it.type === 'contraction') list.push({ start: it.start, end: it.end });
+      }
+      list.sort(function (a, b) { return a.start - b.start; });
+      return list;
+    }
+
+    function contractionsForRule(state, now) {
+      var list = finishedContractions(state);
+      if (state.inProgress && (now - state.inProgress.start) >= DURATION_MIN_MS) {
+        list.push({ start: state.inProgress.start, end: now });
+        list.sort(function (a, b) { return a.start - b.start; });
+      }
+      return list;
+    }
+
+    function latestStart(state) {
+      var t = 0;
+      var list = finishedContractions(state);
+      if (list.length) t = list[list.length - 1].start;
+      if (state.inProgress) t = Math.max(t, state.inProgress.start);
+      return t;
+    }
+
+    function check511(state, now) {
+      var latest = latestStart(state);
+      if (!latest || (now - latest) > LATEST_MAX_AGE_MS) return false;
+      var finished = contractionsForRule(state, now);
+      if (finished.length < 2) return false;
+      var last = finished[finished.length - 1];
+      if ((last.end - last.start) < DURATION_MIN_MS) return false;
+      var i = finished.length - 1;
+      while (i > 0) {
+        var curr = finished[i];
+        var prev = finished[i - 1];
+        var gap = curr.start - prev.start;
+        if (gap > GAP_MAX_MS || (prev.end - prev.start) < DURATION_MIN_MS) break;
+        i--;
+      }
+      return (last.start - finished[i].start) >= SPAN_MIN_MS;
+    }
+
+    function lastHourStats(state, now) {
+      var all = finishedContractions(state);
+      var recent = [];
+      for (var i = 0; i < all.length; i++) {
+        if ((now - all[i].start) <= HOUR_MS) recent.push({ c: all[i], index: i });
+      }
+      var durationSum = 0;
+      var gapSum = 0;
+      var gapCount = 0;
+      for (var j = 0; j < recent.length; j++) {
+        var c = recent[j].c;
+        durationSum += (c.end - c.start);
+        if (recent[j].index > 0) {
+          gapSum += (c.start - all[recent[j].index - 1].start);
+          gapCount += 1;
+        }
+      }
+      return {
+        count: recent.length,
+        avgDuration: recent.length ? durationSum / recent.length : null,
+        avgGap: gapCount ? gapSum / gapCount : null
+      };
+    }
+
+    function alertReasons(state, now) {
+      var reasons = [];
+      for (var i = 0; i < state.items.length; i++) {
+        var it = state.items[i];
+        if (it.type === 'waters') reasons.push('Waters broke at ' + formatTime(it.time) + '.');
+        if (it.type === 'bleeding') reasons.push('Bleeding at ' + formatTime(it.time) + '.');
+      }
+      if (check511(state, now)) {
+        reasons.push('Contractions have been 5 minutes apart or less, lasting about 1 minute, for at least 1 hour.');
+      }
+      return reasons;
+    }
+
+    function logRows(state, now, limit) {
+      limit = limit || 10;
+      var rows = [];
+      var contractions = finishedContractions(state);
+      if (state.inProgress) {
+        contractions = contractions.concat([{ start: state.inProgress.start, end: null }]);
+      }
+      contractions.sort(function (a, b) { return a.start - b.start; });
+      var events = [];
+      for (var e = 0; e < state.items.length; e++) {
+        if (state.items[e].type === 'waters' || state.items[e].type === 'bleeding') {
+          events.push(state.items[e]);
+        }
+      }
+      var start = Math.max(0, contractions.length - limit);
+      for (var i = contractions.length - 1; i >= start; i--) {
+        var c = contractions[i];
+        var gap = i === 0 ? 'first' : formatDuration(c.start - contractions[i - 1].start);
+        var dur = c.end == null ? formatDuration(now - c.start) : formatDuration(c.end - c.start);
+        rows.push({
+          kind: 'contraction',
+          time: formatTime(c.start),
+          duration: dur,
+          gap: gap,
+          inProgress: c.end == null
+        });
+      }
+      return { contractions: rows, events: events.map(function (ev) {
+        return {
+          kind: ev.type,
+          time: formatTime(ev.time),
+          label: ev.type === 'waters' ? 'Waters broke at ' + formatTime(ev.time) : 'Bleeding at ' + formatTime(ev.time)
+        };
+      }) };
+    }
+
+    return {
+      STORAGE_KEY: STORAGE_KEY,
+      defaultState: defaultState,
+      formatTime: formatTime,
+      formatDuration: formatDuration,
+      load: load,
+      save: save,
+      startContraction: startContraction,
+      stopContraction: stopContraction,
+      addEvent: addEvent,
+      undo: undo,
+      check511: check511,
+      lastHourStats: lastHourStats,
+      alertReasons: alertReasons,
+      logRows: logRows,
+      finishedContractions: finishedContractions
+    };
+  })();
+
+  if (typeof document !== 'undefined') {
+    (function () {
+      var storage = window.localStorage;
+      var state = ContractionApp.load(storage);
+      var mainBtn = document.getElementById('mainBtn');
+      var alertBox = document.getElementById('alertBox');
+      var alertReasonsEl = document.getElementById('alertReasons');
+      var callQuiet = document.getElementById('callQuiet');
+      var logList = document.getElementById('logList');
+      var statCount = document.getElementById('statCount');
+      var statDur = document.getElementById('statDur');
+      var statGap = document.getElementById('statGap');
+      var theme = document.querySelector('meta[name="theme-color"]');
+      var lockUntil = 0;
+      var wakeLock = null;
+
+      function persist() {
+        ContractionApp.save(storage, state);
+      }
+
+      async function requestWakeLock() {
+        try {
+          if (navigator.wakeLock) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            if (wakeLock) {
+              wakeLock.addEventListener('release', function () {
+                wakeLock = null;
+              });
+            }
+          }
+        } catch (e) {}
+      }
+
+      async function releaseWakeLock() {
+        try {
+          if (wakeLock) {
+            await wakeLock.release();
+            wakeLock = null;
+          }
+        } catch (e) {
+          wakeLock = null;
+        }
+      }
+
+      function render(now) {
+        now = now || Date.now();
+        if (state.inProgress) {
+          mainBtn.className = 'main-btn active';
+          mainBtn.innerHTML = '<span class="live">' + ContractionApp.formatDuration(now - state.inProgress.start) + '</span><span class="hint">Tap when it stops</span>';
+        } else {
+          mainBtn.className = 'main-btn';
+          mainBtn.innerHTML = '<span class="hint">Tap when it starts</span>';
+        }
+
+        var stats = ContractionApp.lastHourStats(state, now);
+        statCount.textContent = String(stats.count);
+        statDur.textContent = stats.avgDuration == null ? '-' : ContractionApp.formatDuration(stats.avgDuration);
+        statGap.textContent = stats.avgGap == null ? '-' : ContractionApp.formatDuration(stats.avgGap);
+
+        var log = ContractionApp.logRows(state, now, 10);
+        var html = '';
+        if (!log.contractions.length && !log.events.length) {
+          html = '<li class="empty" style="display:block">No contractions yet</li>';
+        } else {
+          html += '<li class="head"><span>Start</span><span>Duration</span><span>Gap</span></li>';
+          for (var i = 0; i < log.contractions.length; i++) {
+            var row = log.contractions[i];
+            html += '<li' + (row.inProgress ? ' class="now"' : '') + '><span>' + row.time + (row.inProgress ? ' now' : '') + '</span><span>' + row.duration + '</span><span>' + row.gap + '</span></li>';
+          }
+          for (var j = 0; j < log.events.length; j++) {
+            html += '<li class="event-row">' + log.events[j].label + '</li>';
+          }
+        }
+        logList.innerHTML = html;
+
+        var reasons = ContractionApp.alertReasons(state, now);
+        if (reasons.length) {
+          alertBox.classList.add('show');
+          alertReasonsEl.innerHTML = reasons.map(function (r) { return '<p>' + r + '</p>'; }).join('');
+          callQuiet.classList.add('hidden');
+          if (theme) theme.setAttribute('content', '#9b0000');
+        } else {
+          alertBox.classList.remove('show');
+          alertReasonsEl.innerHTML = '';
+          callQuiet.classList.remove('hidden');
+          if (theme) theme.setAttribute('content', '#0b1220');
+        }
+      }
+
+      function onMainTap() {
+        var now = Date.now();
+        if (now < lockUntil) return;
+        lockUntil = now + 300;
+        if (state.inProgress) {
+          state = ContractionApp.stopContraction(state, now);
+          releaseWakeLock();
+        } else {
+          state = ContractionApp.startContraction(state, now);
+          requestWakeLock();
+        }
+        persist();
+        render(now);
+      }
+
+      mainBtn.addEventListener('click', onMainTap);
+
+      document.getElementById('watersBtn').addEventListener('click', function () {
+        state = ContractionApp.addEvent(state, 'waters', Date.now());
+        persist();
+        render();
+      });
+
+      document.getElementById('bleedBtn').addEventListener('click', function () {
+        state = ContractionApp.addEvent(state, 'bleeding', Date.now());
+        persist();
+        render();
+      });
+
+      document.getElementById('undoBtn').addEventListener('click', function () {
+        var wasTiming = !!state.inProgress;
+        state = ContractionApp.undo(state);
+        if (wasTiming && !state.inProgress) releaseWakeLock();
+        persist();
+        render();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        if (!window.confirm('Clear the whole log? This cannot be undone.')) return;
+        state = ContractionApp.defaultState();
+        persist();
+        releaseWakeLock();
+        render();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && state.inProgress) requestWakeLock();
+      });
+
+      if (state.inProgress) requestWakeLock();
+      render();
+      setInterval(function () { render(); }, 250);
+    })();
+  }
+  </script>
+</body>
+</html>
